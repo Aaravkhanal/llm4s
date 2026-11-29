@@ -47,7 +47,7 @@ final class PgKeywordIndex private (
   val ownsDataSource: Boolean
 ) extends KeywordIndex {
 
-  private val keywordTableName = s"${tableName}_keyword"
+  private val keywordTableName = SqlIdentifier.generated(s"${tableName}_keyword")
 
   // Initialize schema on creation
   initializeSchema()
@@ -68,17 +68,17 @@ final class PgKeywordIndex private (
 
         // GIN index for fast full-text search
         stmt.execute(
-          s"CREATE INDEX IF NOT EXISTS idx_${keywordTableName}_tsv ON $keywordTableName USING GIN(content_tsv)"
+          s"CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${keywordTableName}_tsv")} ON $keywordTableName USING GIN(content_tsv)"
         )
 
         // GIN index for JSONB metadata queries
         stmt.execute(
-          s"CREATE INDEX IF NOT EXISTS idx_${keywordTableName}_metadata ON $keywordTableName USING GIN(metadata)"
+          s"CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${keywordTableName}_metadata")} ON $keywordTableName USING GIN(metadata)"
         )
 
         // Index for created_at ordering
         stmt.execute(
-          s"CREATE INDEX IF NOT EXISTS idx_${keywordTableName}_created ON $keywordTableName(created_at)"
+          s"CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${keywordTableName}_created")} ON $keywordTableName(created_at)"
         )
       }
       ()
@@ -481,23 +481,21 @@ object PgKeywordIndex {
     def local(tableName: String = "documents"): Config =
       Config(tableName = tableName)
 
-    def fromJdbc(jdbcUrl: String, user: String, password: Secret, tableName: String = "documents"): Config = {
+    def fromJdbc(jdbcUrl: String, user: String, password: Secret, tableName: String = "documents"): Result[Config] = {
+      if (jdbcUrl == null)
+        return Left(ProcessingError("pg-keyword-index", "JDBC URL must not be null"))
       JdbcUrlCredentials.register(jdbcUrl)
       val pattern = """jdbc:postgresql://([^:/]+):?(\d+)?/(.+)""".r
       jdbcUrl match {
         case pattern(host, portStr, database) =>
-          val port = Option(portStr).map(_.toInt).getOrElse(5432)
-          Config(
-            host = host,
-            port = port,
-            database = database,
-            user = user,
-            password = password,
-            tableName = tableName
-          )
+          Option(portStr).fold[Option[Int]](Some(5432))(_.toIntOption.filter(p => p > 0 && p <= 65535)) match {
+            case Some(port) =>
+              Right(Config(host = host, port = port, database = database, user = user, password = password, tableName = tableName))
+            case None =>
+              Left(ProcessingError("pg-keyword-index", s"Invalid port in JDBC URL: jdbc:${Redaction.url(jdbcUrl.stripPrefix("jdbc:"))}"))
+          }
         case _ =>
-          // Fallback: just use defaults with provided credentials
-          Config(user = user, password = password, tableName = tableName)
+          Left(ProcessingError("pg-keyword-index", s"Invalid JDBC URL: jdbc:${Redaction.url(jdbcUrl.stripPrefix("jdbc:"))}"))
       }
     }
   }
@@ -593,7 +591,7 @@ object PgKeywordIndex {
     password: Secret,
     tableName: String
   ): Result[PgKeywordIndex] =
-    apply(Config.fromJdbc(connectionString, user, password, tableName))
+    Config.fromJdbc(connectionString, user, password, tableName).flatMap(apply)
 
   /**
    * Create a PgKeywordIndex with default local settings.

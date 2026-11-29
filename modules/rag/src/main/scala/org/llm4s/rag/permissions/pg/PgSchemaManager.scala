@@ -154,18 +154,18 @@ object PgSchemaManager {
 
       // Create indexes
       stmt.execute(s"""
-        CREATE INDEX IF NOT EXISTS idx_${tableName}_collection
+        CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${tableName}_collection")}
         ON $tableName(collection_id)
       """)
 
       stmt.execute(s"""
-        CREATE INDEX IF NOT EXISTS idx_${tableName}_readable_by
+        CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${tableName}_readable_by")}
         ON $tableName USING GIN(readable_by)
       """)
 
       // Full-text index for PgSearchIndex.keywordQuery, on exactly the expression it matches
       stmt.execute(s"""
-        CREATE INDEX IF NOT EXISTS idx_${tableName}_content_fts
+        CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${tableName}_content_fts")}
         ON $tableName USING GIN(${PgSearchIndex.ContentTsVector})
       """)
 
@@ -405,7 +405,10 @@ object PgSchemaManager {
                   conn,
                   s"ALTER TABLE ${table.sql} DROP COLUMN IF EXISTS collection_id, DROP COLUMN IF EXISTS readable_by"
                 )
-              execute(conn, s"DROP INDEX IF EXISTS ${quoted(table.schema)}.${quoted(s"idx_${table.name}_content_fts")}")
+              execute(
+                conn,
+                s"DROP INDEX IF EXISTS ${quoted(table.schema)}.${quoted(SqlIdentifier.generated(s"idx_${table.name}_content_fts"))}"
+              )
               collections.foreach(c => execute(conn, s"DROP TABLE IF EXISTS ${c.sql} CASCADE"))
               relations.get(PrincipalsTable).foreach(p => execute(conn, s"DROP TABLE IF EXISTS ${p.sql} CASCADE"))
               relations.get(GroupSequence).foreach(s => execute(conn, s"DROP SEQUENCE IF EXISTS ${s.sql}"))

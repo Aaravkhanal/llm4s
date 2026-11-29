@@ -1,5 +1,7 @@
 package org.llm4s.vectorstore
 
+import org.llm4s.util.SqlIdentifier
+
 /**
  * The one definition of the pgvector vectors table.
  *
@@ -35,9 +37,9 @@ private[llm4s] object PgVectorTableSchema {
       createTable(tableName),
       addCreatedAt(tableName),
       dropContentNotNull(tableName),
-      s"CREATE INDEX IF NOT EXISTS idx_${tableName}_dim ON $tableName(embedding_dim)",
-      s"CREATE INDEX IF NOT EXISTS idx_${tableName}_created ON $tableName(created_at)",
-      s"CREATE INDEX IF NOT EXISTS idx_${tableName}_metadata ON $tableName USING GIN(metadata)"
+      s"CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${tableName}_dim")} ON $tableName(embedding_dim)",
+      s"CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${tableName}_created")} ON $tableName(created_at)",
+      s"CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${tableName}_metadata")} ON $tableName USING GIN(metadata)"
     )
 
   private[vectorstore] def createTable(tableName: String): String =

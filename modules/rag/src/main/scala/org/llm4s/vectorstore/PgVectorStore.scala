@@ -81,7 +81,7 @@ final class PgVectorStore private (
             found.toSeq
           }
           dims.foreach(dim => buildHnswIndex(stmt, dim, m, efConstruction))
-          stmt.execute(s"DROP INDEX IF EXISTS idx_${tableName}_hnsw")
+          stmt.execute(s"DROP INDEX IF EXISTS ${SqlIdentifier.generated(s"idx_${tableName}_hnsw")}")
           ()
         }
       }
@@ -111,8 +111,8 @@ final class PgVectorStore private (
       )
 
   private def buildHnswIndex(stmt: java.sql.Statement, dim: Int, m: Int, efConstruction: Int): Unit = {
-    val name  = s"idx_${tableName}_hnsw_$dim"
-    val fresh = s"${name}_new"
+    val name  = SqlIdentifier.generated(s"idx_${tableName}_hnsw_$dim")
+    val fresh = SqlIdentifier.generated(s"${name}_new")
     stmt.execute(s"DROP INDEX IF EXISTS $fresh")
     stmt.execute(
       s"CREATE INDEX $fresh ON $tableName USING hnsw ((embedding::vector($dim)) vector_cosine_ops) " +

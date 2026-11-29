@@ -199,7 +199,9 @@ object PgDocumentRegistry {
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
               )
             """)
-            stmt.execute(s"CREATE INDEX IF NOT EXISTS idx_${tableName}_source ON $tableName (source_id)")
+            stmt.execute(
+              s"CREATE INDEX IF NOT EXISTS ${SqlIdentifier.generated(s"idx_${tableName}_source")} ON $tableName (source_id)"
+            )
           }
         }
       }

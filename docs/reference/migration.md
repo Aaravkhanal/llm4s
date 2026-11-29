@@ -9,6 +9,21 @@ cites_issues: all
 
 # Migration Guide
 
+## PostgreSQL generated identifiers and keyword JDBC URLs (#3374)
+
+`PgKeywordIndex.Config.fromJdbc` now returns `Result[Config]`. Handle a URL that the helper cannot represent before
+opening the index:
+
+```scala
+PgKeywordIndex.Config.fromJdbc(jdbcUrl, user, password, tableName).flatMap(PgKeywordIndex.apply)
+```
+
+Multi-host, IPv6, and hostless JDBC URLs now return a `Left` instead of silently connecting to localhost. Construct a
+`Config` explicitly when the URL uses a topology that `Config` cannot model. Generated PostgreSQL indexes use
+deterministic shortened names when their full names exceed PostgreSQL's 63-byte limit. For a `PgKeywordIndex` whose
+derived `{tableName}_keyword` relation exceeded that limit, the relation name also changes; migrate or rename that
+existing relation before upgrading if it contains data you need to keep.
+
 This page is the canonical record of every breaking change since 0.4.1. To find the notes that apply to the release
 you are on, start from [Migrating from 0.x to 1.0](../migrations/0x-to-1x), which has an entry point per release.
 Upgrading from `0.4.1`? Start with [Upgrading from 0.4.1 to 0.5.0](../migrations/0-4-1-to-0-5-0), one page grouped

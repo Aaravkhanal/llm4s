@@ -2,6 +2,7 @@ package org.llm4s.vectorstore
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.llm4s.util.SqlIdentifier
 
 class PgVectorTableSchemaSpec extends AnyFlatSpec with Matchers {
 
@@ -69,5 +70,17 @@ class PgVectorTableSchemaSpec extends AnyFlatSpec with Matchers {
       "idx_my_vectors_created",
       "idx_my_vectors_metadata"
     )
+  }
+
+  it should "keep derived PostgreSQL index names within 63 characters without collisions" in {
+    val first  = "v" * 63
+    val second = "v" * 62 + "w"
+    val firstIndexes = PgVectorTableSchema.statements(first).filter(_.startsWith("CREATE INDEX")).map(_.split(" ")(5))
+    val secondIndexes = PgVectorTableSchema.statements(second).filter(_.startsWith("CREATE INDEX")).map(_.split(" ")(5))
+
+    firstIndexes.foreach(_.length should be <= 63)
+    firstIndexes.distinct should have size 3
+    firstIndexes.toSet.intersect(secondIndexes.toSet) shouldBe empty
+    SqlIdentifier.generated("x" * 63).length shouldBe 63
   }
 }
